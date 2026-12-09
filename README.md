@@ -4,4 +4,4 @@
 
 ## 👉 Check out the ✨ [Live Demo](https://urssur.com/)
 
-Have updated to Astro 5.1 , will use to play with new features
+Built with Astro 7.4 and the Cloudflare CLI. See [the migration notes](docs/cloudflare-cli-migration.md) for development, validation, and deployment commands.

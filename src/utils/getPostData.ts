@@ -1,14 +1,15 @@
-import readingTime from 'reading-time'
+import type { MarkdownInstance } from "astro";
+import readingTime from "reading-time";
 
-type Post = {
-  title: string
-  file: string
-  rawContent: () => string
+export interface PostFrontmatter {
+  title: string;
+  description: string;
+  publishDate: string;
 }
 
-export default function getPostData(post: Post) {
+export default function getPostData(post: MarkdownInstance<PostFrontmatter>) {
   return {
-    slug: post.file.split('/').pop().split('.').shift(),
+    slug: post.file.split("/").pop()?.split(".")[0] ?? "",
     readingTime: readingTime(post.rawContent()).text,
-  }
+  };
 }
