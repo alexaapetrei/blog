@@ -4,8 +4,8 @@ WORKDIR /app
 
 # Install stage
 FROM base AS install
-COPY package.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 
 # Prerelease stage
 FROM base AS prerelease
@@ -19,7 +19,7 @@ FROM nginx:alpine AS runner
 # Copy a custom Nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 # Copy the built static files from the build stage
-COPY --from=prerelease /app/dist /usr/share/nginx/html
+COPY --from=prerelease /app/.cloudflare/output/v1/workers/default/assets /usr/share/nginx/html
 
 # Expose port 80
 EXPOSE 80

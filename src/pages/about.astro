@@ -3,7 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 const title = "About";
 const description = "About this site";
-const permalink = `${Astro.site.href}about`;
+const permalink = new URL('/about', Astro.site ?? Astro.url).href;
 ---
 
 <BaseLayout
