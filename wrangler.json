@@ -1,7 +1,8 @@
 {
   "name": "blog",
   "compatibility_date": "2026-02-14",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
-    "directory": "./dist"
+    "directory": "./.cloudflare/output/v1/workers/default/assets"
   }
 }

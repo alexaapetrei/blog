@@ -1,0 +1,49 @@
+---
+import BaseHead from "../components/base-head.astro";
+import Footer from "../components/footer.astro";
+import Header from "../components/header.astro";
+
+export interface Props {
+  title: string;
+  description: string;
+  permalink: string;
+  current?: "home" | "blog" | "projects" | "about";
+  type?: "website" | "article";
+  publishDate?: Date;
+  fullBleed?: boolean;
+}
+
+const {
+  title,
+  description,
+  permalink,
+  current = "home",
+  type = "website",
+  publishDate,
+  fullBleed = false,
+} = Astro.props;
+---
+
+<html lang="en" data-theme="night" transition:animate="none">
+  <head>
+    <BaseHead
+      title={title}
+      description={description}
+      permalink={permalink}
+      type={type}
+      publishDate={publishDate}
+    />
+  </head>
+  <body class="flex min-h-dvh flex-col">
+    <Header current={current} />
+    <main
+      class:list={[
+        "w-full flex-1",
+        fullBleed ? "" : "mx-auto max-w-5xl px-6 pt-12 sm:px-10 sm:pt-16",
+      ]}
+    >
+      <slot />
+    </main>
+    <Footer />
+  </body>
+</html>

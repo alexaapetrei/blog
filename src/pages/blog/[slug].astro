@@ -1,55 +1,112 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import Bio from '../../components/Bio.astro';
-import getPostData from '../../utils/getPostData';
+import { render } from "astro:content";
 
-export async function getStaticPaths() {
-  const posts = await Astro.glob('../../data/blog-posts/*.md');
-  return posts.map(p => ({
-    params: { slug: p.file.split('/').pop().split('.').shift() },
-    props: { post: p },
+import Bio from "../../components/bio.astro";
+import BaseLayout from "../../layouts/base-layout.astro";
+import {
+  estimateReadingTime,
+  formatPostDate,
+  getPublishedPosts,
+} from "../../lib/posts.ts";
+import type { BlogEntry } from "../../lib/posts.ts";
+
+export const getStaticPaths = async () => {
+  const posts = await getPublishedPosts();
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
   }));
+};
+
+interface Props {
+  post: BlogEntry;
 }
 
-const { Content, frontmatter } = Astro.props.post;
-const { title, description, publishDate } = frontmatter;
-const { slug, readingTime } = getPostData(Astro.props.post);
-const permalink = `${Astro.site.href}blog/${slug}`;
+const { post } = Astro.props;
+const { Content } = await render(post);
+const readingTime = estimateReadingTime(post.body);
+const siteOrigin = Astro.site?.href ?? "https://urssur.com/";
+const permalink = new URL(`blog/${post.id}`, siteOrigin).href;
 ---
 
-<BaseLayout title={title} description={description} permalink={permalink} current="blog">
-  <header>
-    <p>{publishDate} ~ {readingTime}</p>
-    <h1>{title}</h1>
-    <hr />
-  </header>
-  <div class="container">
-    <article class="content">
+<BaseLayout
+  title={`${post.data.title} · UrsSur`}
+  description={post.data.description}
+  permalink={permalink}
+  current="blog"
+  type="article"
+  publishDate={post.data.publishDate}
+>
+  <div class="reading-progress" aria-hidden="true"></div>
+
+  <article class="mx-auto max-w-[66ch]">
+    <header class="border-rule border-b pb-9">
+      <a
+        href="/blog"
+        class="text-ink-faint hover:text-star inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] uppercase transition-colors"
+      >
+        <span aria-hidden="true">&larr;</span>
+        <span>All essays</span>
+      </a>
+
+      <div class="text-ink-faint mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tracking-[0.1em] uppercase tabular-nums">
+        <time datetime={post.data.publishDate.toISOString()}>
+          {formatPostDate(post.data.publishDate)}
+        </time>
+        <span aria-hidden="true">/</span>
+        <span>{readingTime}</span>
+        {post.data.tags.map((tag) => (
+          <span class="text-polaris">#{tag}</span>
+        ))}
+      </div>
+
+      <h1 class="editorial-display text-ink mt-4 text-[clamp(2.1rem,4.2vw,3.15rem)] leading-[1.09] font-medium">
+        {post.data.title}
+      </h1>
+
+      <p class="text-ink-muted mt-5 text-lg leading-relaxed">
+        {post.data.description}
+      </p>
+    </header>
+
+    <div class="prose mt-10">
       <Content />
-    </article>
-    <hr />
+    </div>
+
     <Bio />
-  </div>
+  </article>
+
+  <script>
+    const bindCodeCopy = () => {
+      const blocks = document.querySelectorAll<HTMLPreElement>(".prose pre");
+      for (const pre of blocks) {
+        if (pre.dataset.copyBound === "true") {
+          continue;
+        }
+        pre.dataset.copyBound = "true";
+        pre.classList.add("relative", "group");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Copy";
+        button.className =
+          "border-rule bg-canvas/90 text-ink-faint hover:border-rule-strong hover:text-star absolute top-3 right-3 cursor-pointer border px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] uppercase opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100";
+        button.addEventListener("click", async () => {
+          const text =
+            pre.querySelector("code")?.textContent ?? pre.textContent ?? "";
+          try {
+            await navigator.clipboard.writeText(text);
+            button.textContent = "Copied";
+            window.setTimeout(() => {
+              button.textContent = "Copy";
+            }, 1500);
+          } catch {
+            button.textContent = "Copy";
+          }
+        });
+        pre.append(button);
+      }
+    };
+
+    document.addEventListener("astro:page-load", bindCodeCopy);
+  </script>
 </BaseLayout>
-
-<style>
-  header {
-    text-align: center;
-  }
-
-  header h1 {
-    margin-bottom: 0.7em;
-  }
-
-  header p {
-    color: var(--text-secondary);
-    text-transform: uppercase;
-    font-family: var(--font-family-sans);
-    font-weight: 600;
-  }
-
-  header hr {
-    min-width: 100px;
-    width: 30%;
-  }
-</style>

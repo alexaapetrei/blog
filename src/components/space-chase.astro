@@ -1,0 +1,35 @@
+<div
+  class="mx-auto mt-6 w-full max-w-5xl px-2 sm:px-6"
+  data-chase-stage
+  data-chase-ready="false"
+>
+  <canvas
+    class="chase-canvas-fade block h-[136px] w-full cursor-pointer sm:h-[164px]"
+    data-chase-canvas
+    aria-label="Runa and Alf floating through space chasing a roast chicken"
+  />
+</div>
+
+<script>
+  import { mountSpaceChase } from "../lib/cub/mount-chase.ts";
+
+  let cleanups: (() => void)[] = [];
+
+  const teardown = () => {
+    for (const dispose of cleanups) {
+      dispose();
+    }
+    cleanups = [];
+  };
+
+  const setup = () => {
+    teardown();
+    const stages = document.querySelectorAll<HTMLElement>("[data-chase-stage]");
+    for (const stage of stages) {
+      cleanups.push(mountSpaceChase(stage));
+    }
+  };
+
+  document.addEventListener("astro:page-load", setup);
+  document.addEventListener("astro:before-swap", teardown);
+</script>

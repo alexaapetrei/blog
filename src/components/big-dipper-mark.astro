@@ -1,0 +1,23 @@
+---
+export interface Props {
+  class?: string;
+}
+
+const { class: className = "h-5 w-8" } = Astro.props;
+---
+
+<svg
+  viewBox="0 0 44 26"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  class={className}
+  aria-hidden="true"
+>
+  <circle cx="3" cy="7.5" r="1.8" fill="currentColor" />
+  <circle cx="11.5" cy="9.5" r="1.7" fill="currentColor" />
+  <circle cx="18.5" cy="13" r="1.9" fill="currentColor" />
+  <circle cx="25" cy="14.5" r="1.45" fill="currentColor" opacity="0.82" />
+  <circle cx="27" cy="21.5" r="1.75" fill="currentColor" />
+  <circle cx="38" cy="20" r="1.85" fill="currentColor" />
+  <circle cx="40.5" cy="11.5" r="2.2" fill="var(--accent-star)" />
+</svg>

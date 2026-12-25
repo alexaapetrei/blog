@@ -1,113 +1,231 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
+import SpaceChase from "../components/space-chase.astro";
+import UrsSurCub from "../components/urssur-cub.astro";
+import { PROJECTS } from "../data/projects.ts";
+import BaseLayout from "../layouts/base-layout.astro";
+import {
+  estimateReadingTime,
+  formatPostDate,
+  getPublishedPosts,
+} from "../lib/posts.ts";
 
-const title = "The UrsSur Extravaganza";
-const description = "A quick place to post my thoughts and ideas.";
-const permalink = Astro.site.href;
+const posts = await getPublishedPosts();
+const [latestPost] = posts;
+const siteOrigin = Astro.site?.href ?? "https://urssur.com/";
 ---
 
-<BaseLayout title={title} description={description} permalink={permalink}>
-  <div class="home-container">
-    <div class="home-copy">
-      <h1>Welcome to UrsSur</h1>
-      <p>
-        The brainchild of Alexandru Apetrei—a fearless coder who sometimes
-        develops software just for fun! 🎮💻
-      </p>
-      <p>
-        Take a look at one of my old projects:
-        <a href="https://test.urssur.com" target="_blank" rel="noopener"
-          >Chestionare Auto</a
-        >. 🚗✨
-      </p>
-      <p>
-        It’s a cool, internationalized quiz featuring all the theory exam
-        questions for the Romanian driving license. Think of it as a precision
-        airstrike for your driving exam prep! 💥🎯
-      </p>
+<BaseLayout
+  title="UrsSur · Alexandru Apetrei"
+  description="Web software projects and notes on AI ticket workflows by Alexandru Apetrei in Salzburg."
+  permalink={siteOrigin}
+  current="home"
+  fullBleed
+>
+  <section
+    class="border-rule relative overflow-hidden border-b"
+    data-cub-stage
+    data-cub-variant="hero"
+    data-cub-ready="false"
+  >
+    <video
+      class="space-bg-video"
+      autoplay
+      loop
+      muted
+      playsinline
+      preload="auto"
+      poster="/assets/space-bg-poster.webp"
+      aria-hidden="true"
+      data-space-video
+    >
+      <source src="/assets/space-bg.webm" type="video/webm" />
+      <source src="/assets/space-bg.mp4" type="video/mp4" />
+    </video>
+
+    <div class="relative z-[1] h-[34svh] max-h-[340px] min-h-[250px] w-full lg:absolute lg:inset-0 lg:h-full lg:max-h-none">
+      <UrsSurCub variant="hero" />
     </div>
 
-    <!-- <div class="hero-image-container">
-      <picture>
-        <source srcset="/assets/home-illustration.webp" media="(min-width: 600px)">
-        <img class="hero-image" alt="Illustration of person reading a book" src="/assets/home-illustration-small.webp" width="550" height="466">
-      </picture>
-      <p class="caption">
-        Illustration by
-        <a href="https://icons8.com/illustrations/author/5c07e68d82bcbc0092519bb6" target="_blank" rel="noopener">Icons 8</a>
-        from
-        <a href="https://icons8.com/illustrations" target="_blank" rel="noopener">Ouch!</a>
-      </p>
-    </div> -->
-  </div>
+    <div class="pointer-events-none relative z-10 mx-auto flex max-w-5xl flex-col justify-center px-6 pt-2 pb-12 sm:px-10 lg:max-h-[680px] lg:min-h-[64svh] lg:py-24">
+      <div class="pointer-events-auto max-w-[31rem]">
+        <h1 class="editorial-display text-ink text-[clamp(2.3rem,4.5vw,3.85rem)] leading-[1.06] font-medium">
+          Software that survives real machines.
+        </h1>
+
+        <p class="text-ink-muted mt-5 max-w-[29rem] text-[15px] leading-[1.72] sm:text-[17px]">
+          Alexandru Apetrei. Building Chestionare Auto and Vacation Planner
+          under UrsSur, and experimenting with AI ticket workflows that deliver
+          shippable code.
+        </p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm">
+          {latestPost ? (
+            <>
+              <a
+                href={`/blog/${latestPost.id}`}
+                class="hairline-link font-medium"
+              >
+                <span>Read latest essay</span>
+                <span class="arrow" aria-hidden="true">
+                  &rarr;
+                </span>
+              </a>
+              <a
+                href="/projects"
+                class="text-ink-muted hover:text-ink transition-colors"
+              >
+                Selected works
+              </a>
+            </>
+          ) : (
+            <>
+              <a href="/projects" class="hairline-link font-medium">
+                <span>Selected works</span>
+                <span class="arrow" aria-hidden="true">
+                  &rarr;
+                </span>
+              </a>
+              <a
+                href="/about"
+                class="text-ink-muted hover:text-ink transition-colors"
+              >
+                About
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {posts.length > 0 && (
+    <section
+      class="mx-auto max-w-5xl px-6 pt-16 sm:px-10 sm:pt-20"
+      aria-labelledby="essays-heading"
+    >
+      <div class="border-rule flex items-baseline justify-between gap-4 border-b pb-4">
+        <h2
+          id="essays-heading"
+          class="editorial-display text-ink text-2xl font-medium sm:text-[1.75rem]"
+        >
+          Writing
+        </h2>
+        <a
+          href="/blog"
+          class="text-ink-faint hover:text-ink text-xs transition-colors"
+        >
+          All essays &rarr;
+        </a>
+      </div>
+
+      <div class="divide-rule divide-y">
+        {posts.map((post) => (
+          <a
+            href={`/blog/${post.id}`}
+            class="ledger-row group grid gap-2.5 py-6 pl-4 sm:grid-cols-[110px_1fr_auto] sm:items-baseline sm:gap-8 sm:pl-5"
+          >
+            <time
+              class="text-ink-faint font-mono text-xs tabular-nums"
+              datetime={post.data.publishDate.toISOString()}
+            >
+              {formatPostDate(post.data.publishDate)}
+            </time>
+
+            <div class="space-y-1.5">
+              <h3 class="editorial-display text-ink group-hover:text-star text-xl font-medium transition-colors">
+                {post.data.title}
+              </h3>
+              <p class="text-ink-muted max-w-2xl text-sm leading-relaxed">
+                {post.data.description}
+              </p>
+            </div>
+
+            <div class="text-ink-faint flex items-center gap-3 font-mono text-xs sm:justify-end">
+              <span>{estimateReadingTime(post.body)}</span>
+              <span class="row-arrow text-sm" aria-hidden="true">
+                &rarr;
+              </span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section
+    class="mx-auto max-w-5xl px-6 pt-16 sm:px-10 sm:pt-20"
+    aria-labelledby="projects-heading"
+  >
+    <div class="border-rule flex items-baseline justify-between gap-4 border-b pb-4">
+      <h2
+        id="projects-heading"
+        class="editorial-display text-ink text-2xl font-medium sm:text-[1.75rem]"
+      >
+        Selected works
+      </h2>
+      <a
+        href="/projects"
+        class="text-ink-faint hover:text-ink text-xs transition-colors"
+      >
+        Details &rarr;
+      </a>
+    </div>
+
+    <div class="border-rule divide-rule grid border-b md:grid-cols-2 md:divide-x">
+      {PROJECTS.map((project, index) => {
+        const isExternal = project.href?.startsWith("http") ?? false;
+        const domain =
+          project.href === undefined ? undefined : new URL(project.href).host;
+        return (
+          <article
+            class:list={[
+              "flex flex-col justify-between py-8",
+              index === 0
+                ? "md:pr-10"
+                : "border-rule border-t md:border-t-0 md:pl-10",
+            ]}
+          >
+            <div>
+              <div class="flex items-baseline justify-between gap-4">
+                <h3 class="editorial-display text-ink text-2xl font-medium">
+                  {project.name}
+                </h3>
+                {domain && (
+                  <span class="text-ink-faint font-mono text-xs">{domain}</span>
+                )}
+              </div>
+
+              <p class="text-ink-muted mt-3 text-sm leading-[1.75]">
+                {project.summary}
+              </p>
+
+              <ul class="text-ink-faint mt-5 space-y-1.5 text-[13px] leading-relaxed">
+                {project.details.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            </div>
+
+            {project.href && project.hrefLabel && (
+              <div class="mt-7">
+                <a
+                  href={project.href}
+                  target={isExternal ? "_blank" : undefined}
+                  rel={isExternal ? "noopener noreferrer" : undefined}
+                  class="hairline-link text-sm font-medium"
+                >
+                  <span>{project.hrefLabel}</span>
+                  <span class="arrow" aria-hidden="true">
+                    &rarr;
+                  </span>
+                </a>
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <SpaceChase />
 </BaseLayout>
-
-<style>
-  .home-container {
-    align-items: center;
-    display: flex;
-    flex: 1;
-    justify-content: center;
-    margin: 2em 0;
-    min-height: 400px;
-  }
-
-  .home-copy {
-    flex: 1;
-    padding: 0 1em;
-  }
-
-  .home-copy h1 {
-    font-weight: 700;
-    margin-bottom: 0.5em;
-    line-height: 1.3;
-  }
-
-  .home-copy p {
-    font-size: 1.4em;
-  }
-
-  .hero-image-container {
-    margin: 0 1em;
-    text-align: center;
-  }
-
-  .hero-image-container picture {
-    display: block;
-    min-height: 250px;
-  }
-
-  .caption {
-    font-size: 0.8em;
-    font-style: italic;
-    text-align: left;
-  }
-
-  .hero-image {
-    width: 100%;
-    max-width: 550px;
-    margin-bottom: 1em;
-  }
-
-  @media (max-width: 1200px) {
-    p {
-      font-size: 1.2em;
-    }
-
-    .hero-image {
-      max-width: 400px;
-    }
-  }
-
-  @media (max-width: 800px) {
-    .home-container {
-      flex-direction: column;
-    }
-
-    .home-copy {
-      flex: 0;
-      padding-bottom: 2em;
-      text-align: center;
-    }
-  }
-</style>

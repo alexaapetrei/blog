@@ -1,52 +1,73 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import BaseLayout from "../../layouts/base-layout.astro";
+import {
+  estimateReadingTime,
+  formatPostDate,
+  getPublishedPosts,
+} from "../../lib/posts.ts";
 
-const title = 'Blog';
-const description = 'Latest articles.';
-const permalink = `${Astro.site.href}blog`;
-
-let allPosts = await Astro.glob('../../data/blog-posts/*.md');
-allPosts = allPosts.sort((a, b) => new Date(b.frontmatter.publishDate).valueOf() - new Date(a.frontmatter.publishDate).valueOf());
+const posts = await getPublishedPosts();
+const siteOrigin = Astro.site?.href ?? "https://urssur.com/";
 ---
 
-<BaseLayout title={title} description={description} permalink={permalink} current="blog">
-  <div class="container">
-    <h1>Blog</h1>
-    {allPosts.map((post, index) => {
-      const href = `/blog/${post.file.split('/').pop().split('.').shift()}`;
-      return (
-        <div>
-          { index !== 0 && <hr /> }
-          <div class="post-item">
-            <h2>
-              <a href={href}>{post.frontmatter.title}</a>
+<BaseLayout
+  title="Essays · UrsSur"
+  description="Engineering notes, project write-ups, and AI ticket workflow experiments by Alexandru Apetrei."
+  permalink={new URL("blog", siteOrigin).href}
+  current="blog"
+>
+  <header class="border-rule max-w-2xl border-b pb-8">
+    <h1 class="editorial-display text-ink text-4xl font-medium sm:text-5xl">
+      Essays
+    </h1>
+    <p class="text-ink-muted mt-4 text-base leading-relaxed">
+      Notes from building web software and experimenting with AI ticket
+      workflows that deliver shippable code.
+    </p>
+  </header>
+
+  {posts.length === 0 ? (
+    <p class="text-ink-muted py-12 text-sm leading-relaxed">
+      No essays published yet. Follow the{" "}
+      <a
+        href="/rss.xml"
+        class="text-ink decoration-polaris hover:text-star hover:decoration-star underline underline-offset-4"
+      >
+        RSS feed
+      </a>{" "}
+      for upcoming notes.
+    </p>
+  ) : (
+    <div class="divide-rule divide-y">
+      {posts.map((post) => (
+        <a
+          href={`/blog/${post.id}`}
+          class="ledger-row group grid gap-2.5 py-7 pl-4 sm:grid-cols-[120px_1fr_auto] sm:items-baseline sm:gap-8 sm:pl-5"
+        >
+          <time
+            class="text-ink-faint font-mono text-xs tabular-nums"
+            datetime={post.data.publishDate.toISOString()}
+          >
+            {formatPostDate(post.data.publishDate)}
+          </time>
+
+          <div class="space-y-1.5">
+            <h2 class="editorial-display text-ink group-hover:text-star text-2xl font-medium transition-colors">
+              {post.data.title}
             </h2>
-            <p>{post.frontmatter.description}</p>
-            <div class="post-item-footer">
-              <span class="post-item-date">— {post.frontmatter.publishDate}</span>
-            </div>
+            <p class="text-ink-muted max-w-2xl text-sm leading-relaxed sm:text-base">
+              {post.data.description}
+            </p>
           </div>
-        </div>
-      )
-    })}
-  </div>
+
+          <div class="text-ink-faint flex items-center gap-3 font-mono text-xs">
+            <span>{estimateReadingTime(post.body)}</span>
+            <span class="row-arrow text-sm" aria-hidden="true">
+              &rarr;
+            </span>
+          </div>
+        </a>
+      ))}
+    </div>
+  )}
 </BaseLayout>
-
-<style>
-  h2,
-  .post-item-footer {
-    font-family: var(--font-family-sans);
-    font-weight: 700;
-  }
-
-  .post-item-date {
-    color: var(--text-secondary);
-    text-align: left;
-    text-transform: uppercase;
-    margin-right: 16px;
-  }
-
-  hr {
-    margin: 60px auto;
-  }
-</style>
