@@ -1,0 +1,136 @@
+---
+import BigDipperMark from "./big-dipper-mark.astro";
+
+export interface Props {
+  current?: "home" | "blog" | "projects" | "about";
+}
+
+const { current = "home" } = Astro.props;
+
+const links = [
+  { href: "/projects", label: "Projects", id: "projects" },
+  { href: "/blog", label: "Essays", id: "blog" },
+  { href: "/about", label: "About", id: "about" },
+] as const;
+---
+
+<header
+  class="border-rule sticky top-0 z-40 border-b backdrop-blur-md"
+  style="background-color: var(--bg-header);"
+>
+  <div class="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-6 sm:px-10">
+    <a
+      href="/"
+      class="group text-ink inline-flex items-center gap-2.5 no-underline"
+    >
+      <BigDipperMark class="text-polaris/85 h-3.5 w-6 transition-transform duration-300 group-hover:scale-105" />
+      <span class="group-hover:text-star text-sm font-medium tracking-[0.04em] transition-colors">
+        UrsSur
+      </span>
+    </a>
+
+    <nav class="flex items-center gap-5 sm:gap-7" aria-label="Primary">
+      {links.map((link) => {
+        const active = current === link.id;
+        return (
+          <a
+            href={link.href}
+            aria-current={active ? "page" : undefined}
+            class:list={[
+              "text-sm transition-colors",
+              active ? "text-ink font-medium" : "text-ink-muted hover:text-ink",
+            ]}
+          >
+            {link.label}
+          </a>
+        );
+      })}
+
+      <button
+        type="button"
+        data-theme-toggle
+        aria-label="Toggle dark and light theme"
+        class="text-ink-muted hover:text-star inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors"
+      >
+        <svg
+          data-theme-icon="sun"
+          class="hidden h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <svg
+          data-theme-icon="moon"
+          class="hidden h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const syncThemeButtons = () => {
+    const isDay = document.documentElement.dataset.theme === "day";
+    const buttons = document.querySelectorAll<HTMLButtonElement>(
+      "[data-theme-toggle]"
+    );
+    for (const button of buttons) {
+      const sun = button.querySelector<SVGElement>('[data-theme-icon="sun"]');
+      const moon = button.querySelector<SVGElement>('[data-theme-icon="moon"]');
+      sun?.classList.toggle("hidden", isDay);
+      moon?.classList.toggle("hidden", !isDay);
+      button.title = isDay ? "Switch to dark theme" : "Switch to light theme";
+    }
+  };
+
+  const bindThemeButtons = () => {
+    syncThemeButtons();
+    const buttons = document.querySelectorAll<HTMLButtonElement>(
+      "[data-theme-toggle]"
+    );
+    for (const button of buttons) {
+      if (button.dataset.bound === "true") {
+        continue;
+      }
+      button.dataset.bound = "true";
+      button.addEventListener("click", () => {
+        const next =
+          document.documentElement.dataset.theme === "day" ? "night" : "day";
+        document.documentElement.dataset.theme = next;
+        document.documentElement.style.colorScheme =
+          next === "day" ? "light" : "dark";
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta !== null) {
+          meta.setAttribute("content", next === "day" ? "#f5efe6" : "#050a13");
+        }
+        localStorage.setItem("urssur-theme", next);
+        syncThemeButtons();
+      });
+    }
+  };
+
+  document.addEventListener("astro:page-load", bindThemeButtons);
+</script>

@@ -1,0 +1,142 @@
+---
+import { Font } from "astro:assets";
+import { ClientRouter } from "astro:transitions";
+
+import "../styles/global.css";
+
+export interface Props {
+  title: string;
+  description: string;
+  permalink: string;
+  type?: "website" | "article";
+  publishDate?: Date;
+}
+
+const {
+  title,
+  description,
+  permalink,
+  type = "website",
+  publishDate,
+} = Astro.props;
+const siteOrigin = Astro.site?.href ?? "https://urssur.com/";
+const socialUrl = new URL("assets/social.png", siteOrigin).href;
+---
+
+<meta charset="utf-8" />
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1, viewport-fit=cover"
+/>
+<meta name="theme-color" content="#050a13" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta
+  name="apple-mobile-web-app-status-bar-style"
+  content="black-translucent"
+/>
+<meta name="apple-mobile-web-app-title" content="UrsSur" />
+<meta name="application-name" content="UrsSur" />
+
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link
+  rel="apple-touch-icon"
+  sizes="152x152"
+  href="/apple-touch-icon-152x152.png"
+/>
+<link
+  rel="apple-touch-icon"
+  sizes="120x120"
+  href="/apple-touch-icon-120x120.png"
+/>
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color="#f2b54a" />
+<link
+  rel="apple-touch-startup-image"
+  media="(prefers-color-scheme: dark) and (orientation: portrait)"
+  href="/splash/splash-night-portrait.png"
+/>
+<link
+  rel="apple-touch-startup-image"
+  media="(prefers-color-scheme: dark) and (orientation: landscape)"
+  href="/splash/splash-night-landscape.png"
+/>
+<link
+  rel="apple-touch-startup-image"
+  media="(prefers-color-scheme: light) and (orientation: portrait)"
+  href="/splash/splash-day-portrait.png"
+/>
+<link
+  rel="apple-touch-startup-image"
+  media="(prefers-color-scheme: light) and (orientation: landscape)"
+  href="/splash/splash-day-landscape.png"
+/>
+
+<link rel="canonical" href={permalink} />
+<link
+  rel="alternate"
+  type="application/rss+xml"
+  title="UrsSur RSS"
+  href={new URL("rss.xml", siteOrigin).href}
+/>
+
+<Font
+  cssVariable="--font-display"
+  preload={[{ weight: "600", subset: "latin" }]}
+/>
+<Font
+  cssVariable="--font-sans"
+  preload={[{ weight: "400", subset: "latin" }]}
+/>
+<Font cssVariable="--font-mono" />
+
+<title>{title}</title>
+<meta name="title" content={title} />
+<meta name="description" content={description} />
+
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content="UrsSur" />
+<meta property="og:url" content={permalink} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:image" content={socialUrl} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta
+  property="og:image:alt"
+  content="UrsSur bear mascot under the Big Dipper"
+/>
+{publishDate && (
+  <meta property="article:published_time" content={publishDate.toISOString()} />
+)}
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:url" content={permalink} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={socialUrl} />
+
+<ClientRouter />
+
+<script is:inline>
+  (() => {
+    const key = "urssur-theme";
+    const apply = () => {
+      const stored = localStorage.getItem(key);
+      const theme = stored === "day" ? "day" : "night";
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme =
+        theme === "day" ? "light" : "dark";
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta !== null) {
+        meta.setAttribute("content", theme === "day" ? "#f5efe6" : "#050a13");
+      }
+    };
+    apply();
+    document.addEventListener("astro:after-swap", apply);
+  })();
+</script>

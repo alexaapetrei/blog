@@ -1,61 +1,56 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
+import UrsSurCub from "../components/urssur-cub.astro";
+import BaseLayout from "../layouts/base-layout.astro";
 
-const title = "About";
-const description = "About this site";
-const permalink = new URL('/about', Astro.site ?? Astro.url).href;
+const siteOrigin = Astro.site?.href ?? "https://urssur.com/";
 ---
 
 <BaseLayout
-  title={title}
-  description={description}
-  permalink={permalink}
+  title="About · UrsSur"
+  description="About Alexandru Apetrei and UrsSur."
+  permalink={new URL("about", siteOrigin).href}
   current="about"
 >
-  <div class="container">
-    <h1>About</h1>
+  <div class="grid items-start gap-12 lg:grid-cols-[1.2fr_0.8fr] lg:gap-16">
+    <div class="prose max-w-[60ch]">
+      <h1 class="editorial-display text-ink text-4xl font-medium sm:text-5xl">
+        Alexandru Apetrei
+      </h1>
 
-    <p>
-      *Back in the 90s*—boom! I got my hands on a Russian knockoff of a
-      Commodore 64 (Thank you, Dad!) . Plugged it straight into the TV, and it
-      was like launching a Sheep into a battlefield. 💥🎮
-    </p>
-    <p>
-      It was pure magic. I could *command the TV* to do my bidding—like some
-      kind of pixel wizard! 🎩✨
-    </p>
-    <p>
-      From that moment on, I was hooked on computers. Computers were my bazooka,
-      my airstrike, my Holy Hand Grenade. 💻🔥
-    </p>
-    <p>
-      Fast forward to now: I sling code professionally and during my downtime,
-      sharpening my skills like a worm prepping for Armageddon. 🐛🛠️
-    </p>
-    <h2>What's the deal with bears?</h2>
-    <p>
-      If you don’t love bears, you don’t love life. Simple as that. Bears are
-      the ultimate reinforcements in the battle of existence! 🐻💖
-    </p>
+      <p>
+        I am a software engineer based in Salzburg. I started programming in the
+        1990s on a Romanian Commodore-era clone plugged into a television, and I
+        still enjoy building small systems from scratch to see how they behave
+        under real load.
+      </p>
+
+      <p>
+        Most of my side work sits in two places. First, two web apps I build and
+        keep running:{" "}
+        <a
+          href="https://test.urssur.com"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Chestionare Auto
+        </a>
+        , a driving exam practice app I first built in 2010 and still rebuild
+        whenever a new stack earns its keep, and{" "}
+        <a
+          href="https://vacation.urssur.com"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Vacation Planner
+        </a>
+        , an annual leave and trip planner running on Cloudflare Workers and D1.
+        Second, messing around with AI ticket workflows that take issues all the
+        way to shippable code.
+      </p>
+    </div>
+
+    <div class="lg:sticky lg:top-24">
+      <UrsSurCub variant="compact" />
+    </div>
   </div>
 </BaseLayout>
-
-<style>
-  .about-image {
-    float: right;
-    margin: -3em -7em 2em 2em;
-    max-width: 300px;
-  }
-
-  .about-image img {
-    border-radius: 8px;
-    margin-bottom: 1.5em;
-  }
-
-  @media (max-width: 1020px) {
-    .about-image {
-      float: none;
-      margin: 0 auto 2em;
-    }
-  }
-</style>

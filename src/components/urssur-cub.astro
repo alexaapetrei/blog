@@ -1,0 +1,56 @@
+---
+export interface Props {
+  variant?: "hero" | "compact";
+  class?: string;
+}
+
+const { variant = "compact", class: className = "" } = Astro.props;
+---
+
+{variant === "hero" ? (
+  <canvas
+    class:list={["hero-canvas-fade block h-full w-full", className]}
+    data-cub-canvas
+    aria-label="Interactive 3D UrsSur bear"
+  />
+) : (
+  <div
+    class:list={[
+      "relative h-[300px] w-full overflow-hidden select-none",
+      className,
+    ]}
+    data-cub-stage
+    data-cub-variant="compact"
+    data-cub-ready="false"
+  >
+    <canvas
+      class="hero-canvas-fade block h-full w-full"
+      data-cub-canvas
+      aria-label="Interactive 3D UrsSur bear"
+    />
+  </div>
+)}
+
+<script>
+  import { mountCubStage } from "../lib/cub/mount-cub.ts";
+
+  let cleanups: (() => void)[] = [];
+
+  const teardown = () => {
+    for (const dispose of cleanups) {
+      dispose();
+    }
+    cleanups = [];
+  };
+
+  const setup = () => {
+    teardown();
+    const stages = document.querySelectorAll<HTMLElement>("[data-cub-stage]");
+    for (const stage of stages) {
+      cleanups.push(mountCubStage(stage));
+    }
+  };
+
+  document.addEventListener("astro:page-load", setup);
+  document.addEventListener("astro:before-swap", teardown);
+</script>
