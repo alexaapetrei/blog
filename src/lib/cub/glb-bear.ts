@@ -9,13 +9,11 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  NearestFilter,
   PlaneGeometry,
   Quaternion,
-  RepeatWrapping,
   SRGBColorSpace,
-  ShaderChunk,
   TextureLoader,
-  Vector2,
 } from "three";
 import type {
   AnimationClip,
@@ -24,8 +22,8 @@ import type {
   Object3D,
   Scene,
   Texture,
-  WebGLRenderer,
   Vector3,
+  WebGLRenderer,
 } from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -38,35 +36,6 @@ export const ROAST_CHICKEN_MODEL_URL = "/models/roast_chicken.glb";
 export const DRACO_DECODER_PATH = "/draco/";
 
 export type BearSkin = "classic" | "runa" | "alf";
-
-export interface BearSkinTextures {
-  readonly body: Texture;
-  readonly head: Texture;
-  readonly face: Texture;
-}
-
-const BEAR_SKIN_TEXTURE_URLS: Readonly<
-  Record<
-    Exclude<BearSkin, "classic">,
-    { readonly body: string; readonly head: string; readonly face: string }
-  >
-> = {
-  runa: {
-    body: "/models/skins/runa/body.webp",
-    head: "/models/skins/runa/head.webp",
-    face: "/models/skins/runa/face.webp",
-  },
-  alf: {
-    body: "/models/skins/alf/body.webp",
-    head: "/models/skins/alf/head.webp",
-    face: "/models/skins/alf/face.webp",
-  },
-};
-
-const skinTextureCache = new Map<
-  Exclude<BearSkin, "classic">,
-  Promise<BearSkinTextures>
->();
 
 export const BEAR_EXPRESSIONS = [
   "neutral",
@@ -160,27 +129,78 @@ const GLB_BONE_NAMES: Readonly<Record<BearBoneKey, string>> = {
   footR: "Foot.R",
 };
 
-const HEAD_SWAP_BONE_NAMES: Readonly<Record<BearExpression, string>> = {
-  neutral: "HeadSwap_Neutral",
-  bigSmile: "HeadSwap_BigSmile",
-  shocked: "HeadSwap_Shocked",
-  tired: "HeadSwap_Tired",
-  wink: "HeadSwap_Wink",
-  sad: "HeadSwap_Sad",
-};
-
-const HEAD_MATERIAL_TO_EXPRESSION: Readonly<Record<string, BearExpression>> = {
-  Mat_Head_Neutral: "neutral",
-  Mat_Head_BigSmile: "bigSmile",
-  Mat_Head_Shocked: "shocked",
-  Mat_Head_Tired: "tired",
-  Mat_Head_Wink: "wink",
-  Mat_Head_Sad: "sad",
-};
-
 const BODY_MATERIAL_NAMES = new Set(["Mat_Bear_Body", "Mat_Bear_Body_New"]);
+const PAW_PAD_MATERIAL_NAME = "Mat_Bear_PawPad";
 const HEAD_BASE_MATERIAL_NAME = "Mat_Head_Base";
-const FACE_ATLAS_MATERIAL_NAME = "Mat_Bear_Face";
+const EYES_MATERIAL_NAME = "Mat_Bear_Eyes";
+const DETAILS_MATERIAL_NAME = "Mat_Bear_Details";
+const NOSE_MATERIAL_NAME = "Mat_Bear_Nose";
+
+export const BEAR_MORPH_TARGETS = [
+  "Blink_L",
+  "Blink_R",
+  "HappyWink_L",
+  "HappyWink_R",
+  "SleepyLids",
+  "HappyBrows",
+  "SadBrows",
+  "AngryBrows",
+  "SnoutBigSmile",
+  "JawOpen",
+  "SnoutDroop",
+] as const;
+
+export type BearMorphTarget = (typeof BEAR_MORPH_TARGETS)[number];
+
+export interface BearSkinTextures {
+  readonly body: Texture;
+  readonly head: Texture;
+  readonly eyes: Texture;
+  readonly details: Texture;
+  readonly noseColor: number;
+  readonly pawPadColor: number;
+}
+
+export const BEAR_SKIN_TEXTURE_URLS: Readonly<
+  Record<
+    Exclude<BearSkin, "classic">,
+    {
+      readonly body: string;
+      readonly head: string;
+      readonly eyes: string;
+      readonly details: string;
+    }
+  >
+> = {
+  runa: {
+    body: "/models/skins/runa/body.webp",
+    head: "/models/skins/runa/head.webp",
+    eyes: "/models/skins/runa/eyes.webp",
+    details: "/models/skins/runa/details.webp",
+  },
+  alf: {
+    body: "/models/skins/alf/body.webp",
+    head: "/models/skins/alf/head.webp",
+    eyes: "/models/skins/alf/eyes.webp",
+    details: "/models/skins/alf/details.webp",
+  },
+};
+
+export const BEAR_SKIN_SOLID_COLORS: Readonly<
+  Record<
+    Exclude<BearSkin, "classic">,
+    { readonly nose: number; readonly pawPad: number }
+  >
+> = {
+  runa: { nose: 0xea_8d_a1, pawPad: 0xec_98_ae },
+  alf: { nose: 0xea_8d_a1, pawPad: 0xec_98_ae },
+};
+
+const skinTextureCache = new Map<
+  Exclude<BearSkin, "classic">,
+  Promise<BearSkinTextures>
+>();
+
 const BEAR_TEXTURE_ANISOTROPY = 8;
 
 const applyTextureAnisotropy = (tex: Texture | null): void => {
@@ -191,14 +211,25 @@ const applyTextureAnisotropy = (tex: Texture | null): void => {
   tex.needsUpdate = true;
 };
 
-const configureSkinTexture = (tex: Texture): Texture => {
+const applyNearestFilter = (tex: Texture | null): void => {
+  if (tex === null) {
+    return;
+  }
+  tex.minFilter = NearestFilter;
+  tex.magFilter = NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+};
+
+const configureSkinTexture = (tex: Texture, nearest = false): Texture => {
   tex.flipY = false;
   tex.colorSpace = SRGBColorSpace;
-  tex.wrapS = RepeatWrapping;
-  tex.wrapT = RepeatWrapping;
-  tex.offset.set(0, 0);
-  tex.anisotropy = BEAR_TEXTURE_ANISOTROPY;
-  tex.needsUpdate = true;
+  if (nearest) {
+    applyNearestFilter(tex);
+  } else {
+    tex.anisotropy = BEAR_TEXTURE_ANISOTROPY;
+    tex.needsUpdate = true;
+  }
   return tex;
 };
 
@@ -206,17 +237,22 @@ const fetchSkinTextures = async (
   skin: Exclude<BearSkin, "classic">
 ): Promise<BearSkinTextures> => {
   const urls = BEAR_SKIN_TEXTURE_URLS[skin];
+  const colors = BEAR_SKIN_SOLID_COLORS[skin];
   const loader = new TextureLoader();
   try {
-    const [body, head, face] = await Promise.all([
+    const [body, head, eyes, details] = await Promise.all([
       loader.loadAsync(urls.body),
       loader.loadAsync(urls.head),
-      loader.loadAsync(urls.face),
+      loader.loadAsync(urls.eyes),
+      loader.loadAsync(urls.details),
     ]);
     return {
       body: configureSkinTexture(body),
       head: configureSkinTexture(head),
-      face: configureSkinTexture(face),
+      eyes: configureSkinTexture(eyes),
+      details: configureSkinTexture(details, true),
+      noseColor: colors.nose,
+      pawPadColor: colors.pawPad,
     };
   } catch (error) {
     skinTextureCache.delete(skin);
@@ -239,34 +275,73 @@ export const loadBearSkinTextures = async (
   return await pending;
 };
 
-const EXPRESSION_TILE: Readonly<Record<BearExpression, number>> = {
-  neutral: 0,
-  bigSmile: 1,
-  shocked: 2,
-  tired: 3,
-  wink: 4,
-  sad: 5,
+type MorphWeights = Readonly<Record<BearMorphTarget, number>>;
+
+const ZERO_MORPHS: MorphWeights = {
+  Blink_L: 0,
+  Blink_R: 0,
+  HappyWink_L: 0,
+  HappyWink_R: 0,
+  SleepyLids: 0,
+  HappyBrows: 0,
+  SadBrows: 0,
+  AngryBrows: 0,
+  SnoutBigSmile: 0,
+  JawOpen: 0,
+  SnoutDroop: 0,
 };
 
-const HALF_BLINK_TILE = 6;
-const CLOSED_BLINK_TILE = 7;
+const morphPreset = (
+  overrides: Partial<Record<BearMorphTarget, number>>
+): MorphWeights => ({
+  ...ZERO_MORPHS,
+  ...overrides,
+});
 
-interface MorphWeights {
-  readonly SnoutBigSmile: number;
-  readonly JawOpen: number;
-  readonly SnoutDroop: number;
-}
-
-const EXPRESSION_MORPHS: Readonly<Record<BearExpression, MorphWeights>> = {
-  neutral: { SnoutBigSmile: 0, JawOpen: 0, SnoutDroop: 0 },
-  bigSmile: { SnoutBigSmile: 0.7, JawOpen: 0.1, SnoutDroop: 0 },
-  shocked: { SnoutBigSmile: 0, JawOpen: 0.95, SnoutDroop: 0 },
-  tired: { SnoutBigSmile: 0, JawOpen: 0.35, SnoutDroop: 0.65 },
-  wink: { SnoutBigSmile: 0.25, JawOpen: 0, SnoutDroop: 0 },
-  sad: { SnoutBigSmile: 0, JawOpen: 0, SnoutDroop: 0.9 },
+export const BEAR_EXPRESSION_MORPHS: Readonly<
+  Record<BearExpression, MorphWeights>
+> = {
+  neutral: morphPreset({}),
+  bigSmile: morphPreset({
+    HappyWink_L: 1,
+    HappyWink_R: 1,
+    HappyBrows: 0.75,
+    SnoutBigSmile: 1,
+  }),
+  shocked: morphPreset({
+    HappyBrows: 1,
+    JawOpen: 1,
+  }),
+  tired: morphPreset({
+    SleepyLids: 1,
+    SadBrows: 0.45,
+    JawOpen: 0.95,
+  }),
+  wink: morphPreset({
+    HappyWink_L: 1,
+    HappyBrows: 0.6,
+    SnoutBigSmile: 0.85,
+  }),
+  sad: morphPreset({
+    SadBrows: 1,
+    SnoutDroop: 1,
+  }),
 };
 
+const BLINK_PERIOD = 4.2;
 const BLINK_DURATION = 0.285;
+
+export const sampleBearBlink = (time: number): number => {
+  if (time <= 0) {
+    return 0;
+  }
+  const local = time % BLINK_PERIOD;
+  const start = BLINK_PERIOD - BLINK_DURATION;
+  if (local < start) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, (local - start) / BLINK_DURATION));
+};
 
 export const createBearPose = (
   expression: BearExpression = "neutral"
@@ -350,10 +425,8 @@ const normalizeBoneName = (name: string): string => name.replaceAll(".", "");
 const isMesh = (node: Object3D): node is Mesh =>
   "isMesh" in node && node.isMesh === true;
 
-const firstMaterialName = (material: Material | Material[]): string => {
-  const mat = Array.isArray(material) ? material[0] : material;
-  return mat?.name ?? "";
-};
+const canBlinkExpression = (expression: BearExpression): boolean =>
+  expression === "neutral" || expression === "shocked" || expression === "sad";
 
 const simplifyMaterial = (material: Material): Material => {
   if (
@@ -454,153 +527,6 @@ interface BoneBinding {
   readonly worldRestInv: Quaternion;
 }
 
-interface FaceAtlasUniforms {
-  readonly uEyeA: { value: Vector2 };
-  readonly uEyeB: { value: Vector2 };
-  readonly uEyeMix: { value: number };
-  readonly uMouthA: { value: Vector2 };
-  readonly uMouthB: { value: Vector2 };
-  readonly uMouthMix: { value: number };
-}
-
-const setAtlasTile = (idx: number, out: Vector2): void => {
-  const col = idx % 4;
-  const row = Math.floor(idx / 4);
-  out.set(col / 4, row / 2);
-};
-
-const patchFaceAtlasMaterial = (
-  mat: MeshStandardMaterial
-): FaceAtlasUniforms => {
-  for (const tex of [
-    mat.map,
-    mat.normalMap,
-    mat.roughnessMap,
-    mat.metalnessMap,
-    mat.aoMap,
-  ]) {
-    if (tex !== null) {
-      tex.wrapS = RepeatWrapping;
-      tex.wrapT = RepeatWrapping;
-      tex.offset.set(0, 0);
-    }
-  }
-  const uniforms: FaceAtlasUniforms = {
-    uEyeA: { value: new Vector2(0, 0) },
-    uEyeB: { value: new Vector2(0, 0) },
-    uEyeMix: { value: 1 },
-    uMouthA: { value: new Vector2(0, 0) },
-    uMouthB: { value: new Vector2(0, 0) },
-    uMouthMix: { value: 1 },
-  };
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        uniform vec2 uEyeA;
-        uniform vec2 uEyeB;
-        uniform float uEyeMix;
-        uniform vec2 uMouthA;
-        uniform vec2 uMouthB;
-        uniform float uMouthMix;
-        vec4 sampleFaceAtlas(sampler2D tex, vec2 baseUv) {
-          float cellV = baseUv.y * 2.0;
-          float regionMask = smoothstep(0.615, 0.655, cellV);
-          vec4 eyeCol = mix(texture2D(tex, baseUv + uEyeA), texture2D(tex, baseUv + uEyeB), uEyeMix);
-          vec4 mouthCol = mix(texture2D(tex, baseUv + uMouthA), texture2D(tex, baseUv + uMouthB), uMouthMix);
-          return mix(eyeCol, mouthCol, regionMask);
-        }`
-      )
-      .replace(
-        "#include <map_fragment>",
-        ShaderChunk.map_fragment.replaceAll(
-          "texture2D( map, vMapUv )",
-          "sampleFaceAtlas( map, vMapUv )"
-        )
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        ShaderChunk.normal_fragment_maps.replaceAll(
-          "texture2D( normalMap, vNormalMapUv )",
-          "sampleFaceAtlas( normalMap, vNormalMapUv )"
-        )
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        ShaderChunk.roughnessmap_fragment.replaceAll(
-          "texture2D( roughnessMap, vRoughnessMapUv )",
-          "sampleFaceAtlas( roughnessMap, vRoughnessMapUv )"
-        )
-      )
-      .replace(
-        "#include <metalnessmap_fragment>",
-        ShaderChunk.metalnessmap_fragment.replaceAll(
-          "texture2D( metalnessMap, vMetalnessMapUv )",
-          "sampleFaceAtlas( metalnessMap, vMetalnessMapUv )"
-        )
-      )
-      .replace(
-        "#include <aomap_fragment>",
-        ShaderChunk.aomap_fragment.replaceAll(
-          "texture2D( aoMap, vAoMapUv )",
-          "sampleFaceAtlas( aoMap, vAoMapUv )"
-        )
-      );
-  };
-  mat.customProgramCacheKey = () => "bear_face_atlas_4x2_blend_v3";
-  mat.needsUpdate = true;
-  return uniforms;
-};
-
-const canBlinkExpression = (expression: BearExpression): boolean =>
-  expression === "neutral" ||
-  expression === "shocked" ||
-  expression === "tired" ||
-  expression === "sad";
-
-const updateFaceAtlasUniforms = (
-  uniforms: FaceAtlasUniforms,
-  expression: BearExpression,
-  blink: number
-): void => {
-  const baseTile = EXPRESSION_TILE[expression];
-  setAtlasTile(baseTile, uniforms.uMouthA.value);
-  setAtlasTile(baseTile, uniforms.uMouthB.value);
-  uniforms.uMouthMix.value = 1;
-
-  if (blink <= 0 || !canBlinkExpression(expression)) {
-    setAtlasTile(baseTile, uniforms.uEyeA.value);
-    setAtlasTile(baseTile, uniforms.uEyeB.value);
-    uniforms.uEyeMix.value = 1;
-    return;
-  }
-
-  const bt = Math.min(1, blink) * BLINK_DURATION;
-  if (bt < 0.055) {
-    setAtlasTile(baseTile, uniforms.uEyeA.value);
-    setAtlasTile(HALF_BLINK_TILE, uniforms.uEyeB.value);
-    uniforms.uEyeMix.value = bt / 0.055;
-  } else if (bt < 0.115) {
-    setAtlasTile(HALF_BLINK_TILE, uniforms.uEyeA.value);
-    setAtlasTile(CLOSED_BLINK_TILE, uniforms.uEyeB.value);
-    uniforms.uEyeMix.value = (bt - 0.055) / 0.06;
-  } else if (bt < 0.165) {
-    setAtlasTile(CLOSED_BLINK_TILE, uniforms.uEyeA.value);
-    setAtlasTile(CLOSED_BLINK_TILE, uniforms.uEyeB.value);
-    uniforms.uEyeMix.value = 1;
-  } else if (bt < 0.225) {
-    setAtlasTile(CLOSED_BLINK_TILE, uniforms.uEyeA.value);
-    setAtlasTile(HALF_BLINK_TILE, uniforms.uEyeB.value);
-    uniforms.uEyeMix.value = (bt - 0.165) / 0.06;
-  } else {
-    setAtlasTile(HALF_BLINK_TILE, uniforms.uEyeA.value);
-    setAtlasTile(baseTile, uniforms.uEyeB.value);
-    uniforms.uEyeMix.value = Math.min(1, (bt - 0.225) / 0.06);
-  }
-};
-
 const buildShadowTexture = (): Texture | null => {
   if (typeof document === "undefined") {
     return null;
@@ -664,15 +590,22 @@ const createContactShadow = (
 
 export interface GlbBearRig {
   readonly root: Group;
+  readonly model: Object3D;
+  readonly setExpression: (expression: BearExpression, blink?: number) => void;
+  readonly setBodyVisible: (visible: boolean) => void;
   readonly setMode: (mode: CubMode) => void;
   readonly setSkinTextures: (textures: BearSkinTextures | null) => void;
   readonly applyPose: (pose: BearPose) => void;
+  readonly resetRest: () => void;
   readonly dispose: () => void;
 }
 
 const tempEuler = new Euler(0, 0, 0, "XYZ");
 const tempDelta = new Quaternion();
 const tempLocal = new Quaternion();
+
+const PLUSH_ROUGHNESS = 0.84;
+const PAW_PAD_ROUGHNESS = 0.72;
 
 export const createGlbBearRig = (
   template: BearTemplate,
@@ -689,8 +622,7 @@ export const createGlbBearRig = (
   model.updateMatrixWorld(true);
 
   const bonesByName = new Map<string, Bone>();
-  const swapBones = new Map<BearExpression, Bone>();
-  const headMeshes = new Map<BearExpression, Mesh[]>();
+  const bodyMeshes = new Set<Mesh>();
   const morphMeshes: Mesh[] = [];
   const clonedMaterials: Material[] = [];
   const bodyMaterialSlots: {
@@ -701,42 +633,71 @@ export const createGlbBearRig = (
     readonly mat: MeshStandardMaterial;
     readonly defaultMap: Texture | null;
   }[] = [];
-  const faceMaterialSlots: {
+  const eyesMaterialSlots: {
     readonly mat: MeshStandardMaterial;
     readonly defaultMap: Texture | null;
   }[] = [];
-  let faceUniforms: FaceAtlasUniforms | null = null;
+  const detailsMaterialSlots: {
+    readonly mat: MeshStandardMaterial;
+    readonly defaultMap: Texture | null;
+  }[] = [];
+  const noseMaterialSlots: {
+    readonly mat: MeshStandardMaterial;
+    readonly defaultColor: Color;
+  }[] = [];
+  const pawPadMaterialSlots: {
+    readonly mat: MeshStandardMaterial;
+    readonly defaultColor: Color;
+  }[] = [];
 
-  const cloneStandardMaterial = (node: Mesh): MeshStandardMaterial | null => {
-    const source = Array.isArray(node.material)
-      ? node.material[0]
-      : node.material;
+  const registerClonedMaterial = (node: Mesh, source: Material): Material => {
     if (!(source instanceof MeshStandardMaterial)) {
-      return null;
+      return source;
     }
     const cloned = source.clone();
+    clonedMaterials.push(cloned);
+
+    if (cloned.name === DETAILS_MATERIAL_NAME) {
+      cloned.roughness = PLUSH_ROUGHNESS;
+      applyNearestFilter(cloned.map);
+      detailsMaterialSlots.push({ mat: cloned, defaultMap: cloned.map });
+      return cloned;
+    }
+
     applyTextureAnisotropy(cloned.map);
     applyTextureAnisotropy(cloned.normalMap);
     applyTextureAnisotropy(cloned.roughnessMap);
     applyTextureAnisotropy(cloned.metalnessMap);
     applyTextureAnisotropy(cloned.aoMap);
-    clonedMaterials.push(cloned);
-    node.material = cloned;
+
+    if (BODY_MATERIAL_NAMES.has(cloned.name)) {
+      cloned.roughness = PLUSH_ROUGHNESS;
+      bodyMeshes.add(node);
+      bodyMaterialSlots.push({ mat: cloned, defaultMap: cloned.map });
+    } else if (cloned.name === PAW_PAD_MATERIAL_NAME) {
+      cloned.roughness = PAW_PAD_ROUGHNESS;
+      bodyMeshes.add(node);
+      pawPadMaterialSlots.push({
+        mat: cloned,
+        defaultColor: cloned.color.clone(),
+      });
+    } else if (cloned.name === HEAD_BASE_MATERIAL_NAME) {
+      cloned.roughness = PLUSH_ROUGHNESS;
+      headBaseMaterialSlots.push({ mat: cloned, defaultMap: cloned.map });
+    } else if (cloned.name === EYES_MATERIAL_NAME) {
+      eyesMaterialSlots.push({ mat: cloned, defaultMap: cloned.map });
+    } else if (cloned.name === NOSE_MATERIAL_NAME) {
+      noseMaterialSlots.push({
+        mat: cloned,
+        defaultColor: cloned.color.clone(),
+      });
+    }
     return cloned;
   };
-
-  for (const expr of BEAR_EXPRESSIONS) {
-    headMeshes.set(expr, []);
-  }
 
   model.traverse((node) => {
     if (isBone(node)) {
       bonesByName.set(normalizeBoneName(node.name), node);
-      for (const expr of BEAR_EXPRESSIONS) {
-        if (node.name === HEAD_SWAP_BONE_NAMES[expr]) {
-          swapBones.set(expr, node);
-        }
-      }
     }
     if (isMesh(node)) {
       node.frustumCulled = false;
@@ -746,29 +707,9 @@ export const createGlbBearRig = (
       ) {
         morphMeshes.push(node);
       }
-      const matName = firstMaterialName(node.material);
-      if (BODY_MATERIAL_NAMES.has(matName)) {
-        const cloned = cloneStandardMaterial(node);
-        if (cloned !== null) {
-          bodyMaterialSlots.push({ mat: cloned, defaultMap: cloned.map });
-        }
-      } else if (matName === HEAD_BASE_MATERIAL_NAME) {
-        const cloned = cloneStandardMaterial(node);
-        if (cloned !== null) {
-          headBaseMaterialSlots.push({ mat: cloned, defaultMap: cloned.map });
-        }
-      } else if (matName === FACE_ATLAS_MATERIAL_NAME) {
-        const cloned = cloneStandardMaterial(node);
-        if (cloned !== null) {
-          faceMaterialSlots.push({ mat: cloned, defaultMap: cloned.map });
-          faceUniforms = patchFaceAtlasMaterial(cloned);
-        }
-      } else {
-        const expr = HEAD_MATERIAL_TO_EXPRESSION[matName];
-        if (expr !== undefined) {
-          headMeshes.get(expr)?.push(node);
-        }
-      }
+      node.material = Array.isArray(node.material)
+        ? node.material.map((mat) => registerClonedMaterial(node, mat))
+        : registerClonedMaterial(node, node.material);
     }
   });
 
@@ -791,58 +732,66 @@ export const createGlbBearRig = (
   const hipsBinding = bindings[BEAR_BONE_INDEX.hips] ?? null;
   let activeExpression: BearExpression | null = null;
   let activeBlink = -1;
+  let bodyVisible = true;
 
-  const applyMorphTargets = (expression: BearExpression): void => {
-    const weights = EXPRESSION_MORPHS[expression];
+  const applyMorphTargets = (
+    expression: BearExpression,
+    blink: number
+  ): void => {
+    const weights = BEAR_EXPRESSION_MORPHS[expression];
+    const blinkWeight =
+      blink > 0 && canBlinkExpression(expression)
+        ? Math.sin(Math.min(1, Math.max(0, blink)) * Math.PI)
+        : 0;
     for (const mesh of morphMeshes) {
       const dict = mesh.morphTargetDictionary;
       const inf = mesh.morphTargetInfluences;
       if (dict === undefined || inf === undefined) {
         continue;
       }
-      const smileIdx = dict.SnoutBigSmile;
-      if (smileIdx !== undefined) {
-        inf[smileIdx] = weights.SnoutBigSmile;
-      }
-      const jawIdx = dict.JawOpen;
-      if (jawIdx !== undefined) {
-        inf[jawIdx] = weights.JawOpen;
-      }
-      const droopIdx = dict.SnoutDroop;
-      if (droopIdx !== undefined) {
-        inf[droopIdx] = weights.SnoutDroop;
+      for (const name of BEAR_MORPH_TARGETS) {
+        const idx = dict[name];
+        if (idx === undefined) {
+          continue;
+        }
+        const base = weights[name];
+        inf[idx] =
+          name === "Blink_L" || name === "Blink_R"
+            ? Math.min(1, base + (1 - base) * blinkWeight)
+            : base;
       }
     }
   };
 
   const setExpression = (expression: BearExpression, blink = 0): void => {
-    const exprChanged = expression !== activeExpression;
-    const blinkChanged = blink !== activeBlink;
-    if (!exprChanged && !blinkChanged) {
+    if (expression === activeExpression && blink === activeBlink) {
       return;
     }
     activeExpression = expression;
     activeBlink = blink;
+    applyMorphTargets(expression, blink);
+  };
 
-    if (faceUniforms !== null) {
-      updateFaceAtlasUniforms(faceUniforms, expression, blink);
+  const setBodyVisible = (visible: boolean): void => {
+    if (visible === bodyVisible) {
+      return;
     }
-    if (exprChanged) {
-      applyMorphTargets(expression);
-      for (const expr of BEAR_EXPRESSIONS) {
-        const isMatch = expr === expression;
-        const swapBone = swapBones.get(expr);
-        if (swapBone !== undefined) {
-          const s = isMatch ? 1 : 0;
-          swapBone.scale.set(s, s, s);
-        }
-        const meshes = headMeshes.get(expr);
-        if (meshes !== undefined) {
-          for (const mesh of meshes) {
-            mesh.visible = isMatch;
-          }
-        }
+    bodyVisible = visible;
+    for (const mesh of bodyMeshes) {
+      mesh.visible = visible;
+    }
+    if (!visible) {
+      shadow.mesh.visible = false;
+    }
+  };
+
+  const resetRest = (): void => {
+    for (const binding of bindings) {
+      if (binding === null) {
+        continue;
       }
+      binding.bone.position.copy(binding.restPos);
+      binding.bone.quaternion.copy(binding.restQuat);
     }
   };
 
@@ -887,9 +836,27 @@ export const createGlbBearRig = (
       slot.mat.map = textures?.head ?? slot.defaultMap;
       slot.mat.needsUpdate = true;
     }
-    for (const slot of faceMaterialSlots) {
-      slot.mat.map = textures?.face ?? slot.defaultMap;
+    for (const slot of eyesMaterialSlots) {
+      slot.mat.map = textures?.eyes ?? slot.defaultMap;
       slot.mat.needsUpdate = true;
+    }
+    for (const slot of detailsMaterialSlots) {
+      slot.mat.map = textures?.details ?? slot.defaultMap;
+      slot.mat.needsUpdate = true;
+    }
+    for (const slot of noseMaterialSlots) {
+      if (textures === null) {
+        slot.mat.color.copy(slot.defaultColor);
+      } else {
+        slot.mat.color.setHex(textures.noseColor);
+      }
+    }
+    for (const slot of pawPadMaterialSlots) {
+      if (textures === null) {
+        slot.mat.color.copy(slot.defaultColor);
+      } else {
+        slot.mat.color.setHex(textures.pawPadColor);
+      }
     }
   };
 
@@ -897,9 +864,13 @@ export const createGlbBearRig = (
 
   return {
     root,
+    model,
+    setExpression,
+    setBodyVisible,
     setMode: shadow.setMode,
     setSkinTextures,
     applyPose,
+    resetRest,
     dispose: () => {
       for (const mat of clonedMaterials) {
         mat.dispose();
